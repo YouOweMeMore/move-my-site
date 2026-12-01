@@ -1,0 +1,12 @@
+name = "staticforge-service"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "public"
+
+# 1. Bind Cloudflare Browser Run (Playwright / Puppeteer headless browser)
+[browser]
+binding = "MYBROWSER"
+
+# 2. Bind Cloudflare R2 Bucket to hold Stage 1 static builds for preview
+[[r2_buckets]]
+binding = "STAGING_BUCKET"
+bucket_name = "staticforge-staging"

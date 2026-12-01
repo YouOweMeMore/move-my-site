@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StaticForge — Two-Stage Website to Static HTML &amp; Cloudflare Pages Service</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0b0f19;
+      color: #f1f5f9;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .cf-gradient {
+      background: linear-gradient(135deg, #f6821f 0%, #fbab18 100%);
+    }
+    .cf-border-glow {
+      box-shadow: 0 0 0 1px rgba(246, 130, 31, 0.35), 0 10px 30px -10px rgba(246, 130, 31, 0.2);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    .preview-frame-transition {
+      transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-orange-500 selection:text-white">
+  <!-- Top Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg cf-gradient flex items-center justify-center text-slate-950 font-bold shadow-md">
+          <i data-lucide="zap" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-base tracking-tight text-white">StaticForge</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">Cloudflare Pages Edition</span>
+          </div>
+          <p class="text-xs text-slate-400">Crawl &amp; convert any website to static HTML, verify side-by-side, then download or push to Cloudflare Pages</p>
+        </div>
+      </div>
+
+      <!-- Top Navigation Tabs -->
+      <nav class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800">
+        <button id="navTabWorkspace" type="button" class="px-3 py-1.5 rounded-md text-xs font-medium transition bg-orange-500 text-slate-950 font-semibold">
+          1. Convert &amp; Deploy Workspace
+        </button>
+        <button id="navTabInspector" type="button" class="px-3 py-1.5 rounded-md text-xs font-medium transition text-slate-300 hover:text-white hover:bg-slate-800/60">
+          2. Static Code &amp; File Tree (<span id="fileCountBadge">6</span>)
+        </button>
+        <button id="navTabArchitecture" type="button" class="px-3 py-1.5 rounded-md text-xs font-medium transition text-slate-300 hover:text-white hover:bg-slate-800/60">
+          3. Cloudflare Pages Backend Code
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Banner -->
+  <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 max-w-md bg-slate-900 border border-orange-500/50 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-start gap-3">
+    <div class="w-6 h-6 rounded-full bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-orange-400 shrink-0 mt-0.5">
+      <i data-lucide="check" class="w-3.5 h-3.5"></i>
+    </div>
+    <div class="text-xs leading-relaxed flex-1" id="toastMessage">Action completed.</div>
+    <button id="toastCloseBtn" type="button" class="text-slate-400 hover:text-white text-xs font-semibold">Close</button>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Step Progress Bar -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+      <div id="stepCard1" class="flex items-center gap-3 p-2.5 rounded-lg bg-orange-500/10 border border-orange-500/30">
+        <div class="w-7 h-7 rounded-full cf-gradient text-slate-950 font-bold text-xs flex items-center justify-center shrink-0">1</div>
+        <div>
+          <div class="text-xs font-semibold text-white">Stage 1A: Crawl &amp; Staticize URL</div>
+          <div class="text-[11px] text-slate-400">Browser Run + relative asset rewriter</div>
+        </div>
+      </div>
+      <div id="stepCard2" class="flex items-center gap-3 p-2.5 rounded-lg bg-slate-950/60 border border-slate-800">
+        <div id="stepBadge2" class="w-7 h-7 rounded-full bg-slate-800 text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">2</div>
+        <div>
+          <div class="text-xs font-semibold text-white">Stage 1B: Side-by-Side Parity Check</div>
+          <div class="text-[11px] text-slate-400">Compare Original vs. R2 Staged Static Build</div>
+        </div>
+      </div>
+      <div id="stepCard3" class="flex items-center gap-3 p-2.5 rounded-lg bg-slate-950/60 border border-slate-800">
+        <div id="stepBadge3" class="w-7 h-7 rounded-full bg-slate-800 text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">3</div>
+        <div>
+          <div class="text-xs font-semibold text-white">Stage 2: Download ZIP or Push to CF Pages</div>
+          <div class="text-[11px] text-slate-400">Export HTML folder or deploy to user's account</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: WORKSPACE (STAGE 1 + PREVIEW + STAGE 2) -->
+    <div id="viewWorkspace" class="space-y-6">
+
+      <!-- STAGE 1: URL INPUT & CRAWL CONFIGURATION -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-orange-400"></span>
+              Stage 1: Enter Website URL to Analyze &amp; Convert into Static HTML
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Combines Playwright/Browser Run DOM extraction, relative link rewriting, and Cloudflare Pages asset packaging.</p>
+          </div>
+          <!-- Sample Presets -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] text-slate-400 mr-1">Try sample target:</span>
+            <button type="button" data-sample="saas" class="sample-btn text-[11px] px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              AcmeCloud SaaS (Next.js SPA)
+            </button>
+            <button type="button" data-sample="wp" class="sample-btn text-[11px] px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              Alpine Studio (WordPress Blog)
+            </button>
+            <button type="button" data-sample="ecom" class="sample-btn text-[11px] px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              NordicGear Storefront (Framer)
+            </button>
+          </div>
+        </div>
+
+        <!-- URL Bar + Crawl Button -->
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <input
+              id="targetUrlInput"
+              type="url"
+              value="https://acmecloud-demo.io"
+              placeholder="https://your-dynamic-website.com"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 focus:outline-none rounded-xl px-4 py-3 text-sm text-white mono"
+            />
+          </div>
+          <select
+            id="engineSelect"
+            aria-label="Conversion Engine"
+            class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-xs text-slate-200 focus:border-orange-500 focus:outline-none"
+          >
+            <option value="browser-run">CF Browser Run (@cloudflare/playwright SPA Engine)</option>
+            <option value="astro-parity">Full SEO &amp; Redirect Parity (astro-conversion-kit style)</option>
+            <option value="fast-fetch">Fast Concurrent Crawler (goclone / node-website-scraper)</option>
+          </select>
+          <button
+            id="startCrawlBtn"
+            type="button"
+            class="cf-gradient text-slate-950 font-bold text-xs sm:text-sm px-5 py-3 rounded-xl shadow-md hover:opacity-95 transition flex items-center justify-center gap-2 shrink-0"
+          >
+            <i data-lucide="Cpu" class="w-4 h-4"></i>
+            <span>Analyze &amp; Build Static Site</span>
+          </button>
+        </div>
+
+        <!-- Conversion Options Row -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+          <label class="flex items-center gap-2 text-xs text-slate-300 bg-slate-950/70 border border-slate-800/80 px-3 py-2 rounded-lg cursor-pointer">
+            <input id="optRelativeLinks" type="checkbox" checked class="accent-orange-500 rounded" />
+            <span>Rewrite links to relative paths</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-300 bg-slate-950/70 border border-slate-800/80 px-3 py-2 rounded-lg cursor-pointer">
+            <input id="optInlineCss" type="checkbox" checked class="accent-orange-500 rounded" />
+            <span>Bundle CSS, fonts &amp; SVG assets</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-300 bg-slate-950/70 border border-slate-800/80 px-3 py-2 rounded-lg cursor-pointer">
+            <input id="optCfHeaders" type="checkbox" checked class="accent-orange-500 rounded" />
+            <span>Generate CF `_headers` &amp; `_redirects`</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-300 bg-slate-950/70 border border-slate-800/80 px-3 py-2 rounded-lg cursor-pointer">
+            <input id="optStripDynamic" type="checkbox" checked class="accent-orange-500 rounded" />
+            <span>Strip PHP/WP admin &amp; trackers</span>
+          </label>
+        </div>
+
+        <!-- Live Crawl Pipeline Telemetry -->
+        <div id="crawlProgressBox" class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="crawlStatusLabel" class="font-semibold text-emerald-400">Ready — Staged build cached in Cloudflare R2 (`r2://staticforge-staging/job-9482/`)</span>
+            <span id="crawlProgressPct" class="mono text-slate-400">100%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="crawlProgressBar" class="h-full cf-gradient transition-all duration-300" style="width: 100%"></div>
+          </div>
+          <div id="crawlLogLine" class="mono text-[11px] text-slate-400 truncate">
+            [Playwright] Crawled 3 routes, extracted 14 CSS/SVG tokens, verified 99.6% pixel parity across 390px / 768px / 1440px.
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 1B: SIDE-BY-SIDE COMPARISON & VERIFICATION VIEWER -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Stage 1 Verification: Compare Original Website vs. Staged Static Website
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Click through the navigation links inside both panes and test breakpoints before exporting or deploying to Cloudflare Pages.</p>
+          </div>
+
+          <!-- Controls: Page Route, Viewport Width, View Mode -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Route Selector -->
+            <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-1 text-xs">
+              <button type="button" data-route="/index.html" class="route-btn px-2.5 py-1 rounded bg-slate-800 text-white font-medium">/index.html</button>
+              <button type="button" data-route="/features/index.html" class="route-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">/features/</button>
+              <button type="button" data-route="/pricing/index.html" class="route-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">/pricing/</button>
+            </div>
+
+            <!-- Viewport Selector (390 / 768 / 1440 from ai-site-cloner & astro-conversion-kit) -->
+            <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-1 text-xs">
+              <button type="button" data-vp="100%" class="vp-btn px-2.5 py-1 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30 font-medium">Desktop (1440px)</button>
+              <button type="button" data-vp="768px" class="vp-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">Tablet (768px)</button>
+              <button type="button" data-vp="390px" class="vp-btn px-2.5 py-1 rounded text-slate-400 hover:text-white">Mobile (390px)</button>
+            </div>
+
+            <!-- Layout Mode -->
+            <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-1 text-xs">
+              <button id="modeSplitBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 text-white font-medium">Side-by-Side</button>
+              <button id="modeStaticOnlyBtn" type="button" class="px-2.5 py-1 rounded text-slate-400 hover:text-white">Static Full</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Parity Metrics Bar -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-slate-950 border border-slate-800/90 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">Visual Pixel Parity Score</div>
+            <div id="metricParity" class="text-base font-bold text-emerald-400 mt-0.5">99.7% Match</div>
+            <div class="text-[10px] text-slate-500">Measured across 390 / 768 / 1440px</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800/90 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">Converted Static Files</div>
+            <div id="metricFiles" class="text-base font-bold text-white mt-0.5">6 Files (48 KB)</div>
+            <div class="text-[10px] text-slate-500">Zero external DB or PHP runtime</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800/90 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">Internal Links Rewritten</div>
+            <div id="metricLinks" class="text-base font-bold text-orange-400 mt-0.5">18 / 18 Relative</div>
+            <div class="text-[10px] text-slate-500">Zero broken links or 404 assets</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800/90 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">SEO &amp; Redirect Rules</div>
+            <div id="metricSeo" class="text-base font-bold text-sky-400 mt-0.5">100% Preserved</div>
+            <div class="text-[10px] text-slate-500">Includes `_headers` &amp; `_redirects`</div>
+          </div>
+        </div>
+
+        <!-- Dual Preview Container -->
+        <div id="comparisonGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Left Pane: Original Dynamic Site -->
+          <div id="originalPane" class="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+            <div class="bg-slate-900/90 px-3.5 py-2 border-b border-slate-800 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span class="text-xs font-semibold text-slate-200">Original Live Website</span>
+                <span id="origUrlBadge" class="mono text-[11px] text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">https://acmecloud-demo.io/</span>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">Dynamic Origin (TTFB ~420ms)</span>
+            </div>
+            <div class="p-3 bg-slate-950 flex justify-center overflow-x-auto">
+              <div id="originalViewportBox" class="preview-frame-transition w-full bg-white text-slate-900 rounded-lg overflow-hidden shadow-inner border border-slate-800">
+                <div id="originalPreviewMount"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Pane: Staged Static Site -->
+          <div id="staticPane" class="bg-slate-950 border border-emerald-500/40 rounded-xl overflow-hidden flex flex-col">
+            <div class="bg-slate-900/90 px-3.5 py-2 border-b border-slate-800 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="text-xs font-semibold text-white">Staged Static HTML Build (R2 Preview)</span>
+                <span id="staticUrlBadge" class="mono text-[11px] text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-500/30">/preview/job-9482/index.html</span>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">100% Static HTML (Edge TTFB ~14ms)</span>
+            </div>
+            <div class="p-3 bg-slate-950 flex justify-center overflow-x-auto">
+              <div id="staticViewportBox" class="preview-frame-transition w-full bg-white text-slate-900 rounded-lg overflow-hidden shadow-inner border border-slate-800">
+                <div id="staticPreviewMount"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Verification Sign-Off Bar -->
+        <div class="bg-emerald-950/25 border border-emerald-500/30 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <label class="flex items-center gap-3 cursor-pointer">
+            <input id="verifyParityCheckbox" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
+            <div>
+              <div class="text-xs font-semibold text-white">I've compared the static preview against the original website and confirmed all links, interactive widgets, and layouts work as expected.</div>
+              <div class="text-[11px] text-slate-400">Checking this unlocks Stage 2 export &amp; one-click push to your Cloudflare Pages account.</div>
+            </div>
+          </label>
+          <button id="inspectGeneratedHtmlBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition shrink-0">
+            Inspect / Edit Generated HTML Files
+          </button>
+        </div>
+      </section>
+
+      <!-- STAGE 2: TWO EXPORT & DEPLOYMENT PATHS -->
+      <section id="stage2Section" class="space-y-4">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+            Stage 2: Choose How to Deliver Your Verified Static Website
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Download the complete static HTML folder as a `.zip` archive to upload anywhere yourself, or enter your Cloudflare account details to push directly to your Cloudflare Pages account.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- OPTION A: DOWNLOAD COMPLETE HTML FOLDER (.ZIP) -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">Option A · Self-Host or Manual Upload</span>
+                <span class="mono text-xs text-slate-400">Standard PKZIP Archive</span>
+              </div>
+              <h3 class="text-base font-bold text-white">Download Complete Static HTML Folder (`.zip`)</h3>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                Packages all crawled HTML pages, bundled CSS stylesheet, relative navigation links, and Cloudflare Pages `_headers` and `_redirects` configuration files into a clean folder you can drag-and-drop straight into the Cloudflare Pages dashboard or run locally.
+              </p>
+
+              <!-- Included Files Preview List -->
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5">
+                <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Folder Contents Included in `.zip`:</div>
+                <ul id="zipManifestList" class="mono text-xs text-slate-300 space-y-1"></ul>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 pt-2">
+              <button
+                id="downloadZipBtn"
+                type="button"
+                class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm py-3 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-2"
+              >
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Download Static HTML Folder (.zip)</span>
+              </button>
+              <div class="text-[11px] text-slate-400 text-center">
+                Works offline immediately or via Cloudflare Dashboard → Workers &amp; Pages → Create → Direct Upload.
+              </div>
+            </div>
+          </div>
+
+          <!-- OPTION B: PUSH TO USER'S OWN CLOUDFLARE PAGES ACCOUNT -->
+          <div class="bg-slate-900 border border-orange-500/40 cf-border-glow rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30">Option B · Direct Account Push</span>
+                <span class="mono text-xs text-orange-300">Cloudflare Pages Direct Upload API</span>
+              </div>
+              <h3 class="text-base font-bold text-white">Push Directly to Your Cloudflare Pages Account</h3>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                Provide your Cloudflare Account ID, Project Name, and an API Token with <span class="mono text-orange-300">Cloudflare Pages: Edit</span> permissions. The service pushes the verified static files directly to your account so it deploys under your own <span class="mono text-slate-200">*.pages.dev</span> subdomain.
+              </p>
+
+              <!-- Credentials Form -->
+              <div class="space-y-2.5 pt-1">
+                <div>
+                  <label for="cfAccountIdInput" class="block text-[11px] font-medium text-slate-300 mb-1">Your Cloudflare Account ID</label>
+                  <input
+                    id="cfAccountIdInput"
+                    type="text"
+                    value="0123456789abcdef0123456789abcdef"
+                    placeholder="e.g. 0123456789abcdef0123456789abcdef"
+                    class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 focus:outline-none rounded-lg px-3 py-2 text-xs text-white mono"
+                  />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="cfProjectNameInput" class="block text-[11px] font-medium text-slate-300 mb-1">Target Pages Project Name</label>
+                    <input
+                      id="cfProjectNameInput"
+                      type="text"
+                      value="acmecloud-static"
+                      placeholder="my-static-site"
+                      class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 focus:outline-none rounded-lg px-3 py-2 text-xs text-white mono"
+                    />
+                  </div>
+                  <div>
+                    <label for="cfBranchInput" class="block text-[11px] font-medium text-slate-300 mb-1">Production Branch</label>
+                    <input
+                      id="cfBranchInput"
+                      type="text"
+                      value="main"
+                      placeholder="main"
+                      class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 focus:outline-none rounded-lg px-3 py-2 text-xs text-white mono"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label for="cfApiTokenInput" class="block text-[11px] font-medium text-slate-300 mb-1">Cloudflare API Token (Account → Cloudflare Pages → Edit)</label>
+                  <input
+                    id="cfApiTokenInput"
+                    type="password"
+                    value="cf_ut_demo_token_9948102a8f"
+                    placeholder="Paste your Cloudflare API token"
+                    class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 focus:outline-none rounded-lg px-3 py-2 text-xs text-white mono"
+                  />
+                </div>
+                <label class="flex items-center gap-2 text-xs text-slate-300 pt-0.5 cursor-pointer">
+                  <input id="cfAutoCreateToggle" type="checkbox" checked class="accent-orange-500 rounded" />
+                  <span>Auto-create Cloudflare Pages project if it doesn't exist yet</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 pt-2">
+              <button
+                id="pushCloudflareBtn"
+                type="button"
+                class="w-full cf-gradient hover:opacity-95 text-slate-950 font-bold text-xs sm:text-sm py-3 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-2"
+              >
+                <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                <span>Push Static Site to My Cloudflare Pages Account</span>
+              </button>
+
+              <!-- Live Deployment Output Receipt -->
+              <div id="deployResultBox" class="hidden bg-slate-950 border border-emerald-500/40 rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-emerald-400">Deployment Dispatched to Cloudflare Pages</span>
+                  <span id="deployTimestamp" class="mono text-[10px] text-slate-400">Just now</span>
+                </div>
+                <div class="text-xs text-slate-300">
+                  Live Production URL:
+                  <span id="deployedPagesUrl" class="mono text-orange-300 font-semibold">https://acmecloud-static.pages.dev</span>
+                </div>
+                <div class="bg-slate-900 rounded-lg p-2 mono text-[11px] text-slate-300 overflow-x-auto" id="deployCliCommand"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: STATIC CODE & FILE TREE INSPECTOR / EDITOR -->
+    <div id="viewInspector" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-white">Generated Static HTML &amp; Asset Bundle Inspector</h2>
+            <p class="text-xs text-slate-400">Review or tweak any generated file in the static folder before downloading the `.zip` or pushing to Cloudflare Pages.</p>
+          </div>
+          <button id="saveFileEditBtn" type="button" class="px-3.5 py-2 rounded-lg cf-gradient text-slate-950 font-bold text-xs">
+            Save Edits to Staged Build
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <!-- File Tree Sidebar -->
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Staged R2 Folder Files</div>
+            <div id="inspectorFileList" class="space-y-1"></div>
+          </div>
+
+          <!-- Code Editor Area -->
+          <div class="md:col-span-3 bg-slate-950 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+            <div class="bg-slate-900 px-4 py-2 border-b border-slate-800 flex items-center justify-between">
+              <span id="activeFileNameLabel" class="mono text-xs font-semibold text-orange-300">/index.html</span>
+              <button id="copyActiveFileBtn" type="button" class="text-xs text-slate-300 hover:text-white px-2.5 py-1 rounded bg-slate-800">
+                Copy File Contents
+              </button>
+            </div>
+            <textarea
+              id="fileCodeEditor"
+              rows="18"
+              aria-label="Static file code editor"
+              class="w-full bg-slate-950 text-slate-200 mono text-xs p-4 focus:outline-none custom-scroll leading-relaxed"
+            ></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: CLOUDFLARE PAGES BACKEND FUNCTIONS CODE -->
+    <div id="viewArchitecture" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-white">Full-Stack Cloudflare Pages Repository Structure</h2>
+            <p class="text-xs text-slate-400">This app deploys as a single Cloudflare Pages project using Pages Functions (`/functions/api/*`), Browser Run (`@cloudflare/playwright`), and an R2 staging bucket.</p>
+          </div>
+          <button id="copyBackendCodeBtn" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs border border-slate-700">
+            Copy Active Backend File
+          </button>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-arch="wrangler.toml" class="arch-file-btn px-3 py-1.5 rounded-lg text-xs mono bg-orange-500 text-slate-950 font-semibold">wrangler.toml</button>
+          <button type="button" data-arch="functions/api/crawl.ts" class="arch-file-btn px-3 py-1.5 rounded-lg text-xs mono bg-slate-950 text-slate-300 border border-slate-800">functions/api/crawl.ts</button>
+          <button type="button" data-arch="functions/api/preview/[[path]].ts" class="arch-file-btn px-3 py-1.5 rounded-lg text-xs mono bg-slate-950 text-slate-300 border border-slate-800">functions/api/preview/[[path]].ts</button>
+          <button type="button" data-arch="functions/api/deploy.ts" class="arch-file-btn px-3 py-1.5 rounded-lg text-xs mono bg-slate-950 text-slate-300 border border-slate-800">functions/api/deploy.ts</button>
+        </div>
+
+        <pre id="archCodeDisplay" class="bg-slate-950 border border-slate-800 rounded-xl p-4 mono text-xs text-slate-200 overflow-x-auto custom-scroll leading-relaxed"></pre>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // -------------------------------------------------------------------------
+    // Grounded Sample Websites & Multi-Page Static Builds
+    // -------------------------------------------------------------------------
+    const PRESET_SITES = {
+      saas: {
+        url: 'https://acmecloud-demo.io',
+        projectSlug: 'acmecloud-static',
+        title: 'AcmeCloud — Edge Observability & Zero-Latency Telemetry',
+        parityScore: '99.7% Match',
+        linksRewritten: '18 / 18 Relative',
+        themeColor: '#f6821f',
+        accentBg: '#0f172a',
+        badge: 'Next.js Dynamic SPA → Static HTML',
+        pages: {
+          '/index.html': {
+            heading: 'Zero-Latency Edge Observability for Modern Teams',
+            subheading: 'Converted from a dynamic Next.js application into 100% static HTML, CSS, and interactive vanilla JS ready for Cloudflare Pages.',
+            ctaPrimary: 'Start Free Trial',
+            ctaSecondary: 'View Live Pricing',
+            cards: [
+              { title: 'Global Edge Collectors', stat: '310+ PoPs', desc: 'Ingest logs and traces at the network edge with sub-15ms cold starts.' },
+              { title: 'Automatic Static Snapshots', stat: '99.99% Uptime', desc: 'Eliminate backend database crashes by serving pre-rendered static views.' },
+              { title: 'Zero Egress Storage', stat: '$0 / GB', desc: 'Backed by Cloudflare R2 object storage for instant audit replay.' }
+            ]
+          },
+          '/features/index.html': {
+            heading: 'Full-Stack Edge Features — Now 100% Static',
+            subheading: 'All dynamic client-side components and computed styles measured via Playwright across 390px, 768px, and 1440px.',
+            ctaPrimary: 'Explore Documentation',
+            ctaSecondary: 'Back to Home',
+            cards: [
+              { title: 'Playwright DOM Extraction', stat: '3 Viewports', desc: 'Captures computed styles at mobile (390px), tablet (768px), and desktop (1440px).' },
+              { title: 'Relative Asset Rewriting', stat: '0 Broken URLs', desc: 'Every internal anchor, stylesheet, and SVG icon points to local relative paths.' },
+              { title: 'Edge Security Headers', stat: 'A+ SSL/CSP', desc: 'Ships with pre-configured Cloudflare Pages _headers and _redirects.' }
+            ]
+          },
+          '/pricing/index.html': {
+            heading: 'Simple, Predictable Edge Pricing',
+            subheading: 'Interactive pricing tiers preserved seamlessly in the static build.',
+            ctaPrimary: 'Deploy to Cloudflare Pages',
+            ctaSecondary: 'Compare Plans',
+            cards: [
+              { title: 'Hobby Static', stat: '$0 / mo', desc: 'Unlimited static asset requests on Cloudflare Pages + 100,000 Pages Functions calls/day.' },
+              { title: 'Pro Team', stat: '$20 / mo', desc: 'Custom domains, R2 staging buckets, and automated visual regression checks.' },
+              { title: 'Enterprise Edge', stat: 'Custom', desc: 'Dedicated Browser Run concurrency and multi-account Direct Upload pipelines.' }
+            ]
+          }
+        }
+      },
+      wp: {
+        url: 'https://alpinestudio-journal.org',
+        projectSlug: 'alpinestudio-static',
+        title: 'Alpine Studio — Architecture & Sustainable Timber Design',
+        parityScore: '99.9% Match',
+        linksRewritten: '24 / 24 Relative',
+        themeColor: '#10b981',
+        accentBg: '#064e3b',
+        badge: 'WordPress PHP CMS → Static HTML',
+        pages: {
+          '/index.html': {
+            heading: 'Sustainable Alpine Timber Architecture & Passivhaus Design',
+            subheading: 'Migrated from a slow PHP/MySQL WordPress instance into an ultra-fast static HTML archive with zero plugins or database vulnerabilities.',
+            ctaPrimary: 'Browse Case Studies',
+            ctaSecondary: 'Read Studio Manifesto',
+            cards: [
+              { title: 'Vorarlberg Pavilion', stat: '2026 Award', desc: 'Cross-laminated timber structure engineered for zero-carbon mountain habitats.' },
+              { title: 'Dolomites Refuge', stat: '2,400m Elev.', desc: 'Off-grid solar and triple-glazed facade enduring 180 km/h alpine winds.' },
+              { title: 'Zurich Loft Retrofit', stat: '-68% Energy', desc: 'Adaptive reuse converting a 1920s textile mill into passive studio housing.' }
+            ]
+          },
+          '/features/index.html': {
+            heading: 'Portfolio & Material Research Archive',
+            subheading: 'All WordPress taxonomies, permalinks, and canonical SEO meta tags preserved 1:1.',
+            ctaPrimary: 'Download Spec Sheet',
+            ctaSecondary: 'Return Home',
+            cards: [
+              { title: 'WP-JSON & PHP Stripped', stat: '0 Attack Surface', desc: 'Removed /wp-admin, xmlrpc.php, and database queries while keeping exact visual layout.' },
+              { title: 'Responsive srcset Media', stat: 'WebP + AVIF', desc: 'All wp-content/uploads images rewritten to local /assets/media paths.' },
+              { title: '301 Redirect Parity', stat: '100% Mapped', desc: 'Legacy WordPress query URLs automatically mapped in Cloudflare Pages _redirects.' }
+            ]
+          },
+          '/pricing/index.html': {
+            heading: 'Architectural Consultation & Feasibility Packages',
+            subheading: 'Static consultation overview with zero server maintenance.',
+            ctaPrimary: 'Schedule Site Review',
+            ctaSecondary: 'View Past Projects',
+            cards: [
+              { title: 'Site Feasibility Audit', stat: 'Fixed Fee', desc: 'Solar exposure, snow-load modeling, and local zoning analysis.' },
+              { title: 'Full Timber Schematic', stat: 'Phase I-III', desc: 'Complete 3D BIM fabrication files for pre-cut CNC timber assembly.' },
+              { title: 'Passivhaus Certification', stat: 'Turnkey', desc: 'Blower-door testing, thermal bridge elimination, and ERV commissioning.' }
+            ]
+          }
+        }
+      },
+      ecom: {
+        url: 'https://nordicgear-outdoor.shop',
+        projectSlug: 'nordicgear-static',
+        title: 'NordicGear — Ultralight Titanium & Dyneema Backcountry Equipment',
+        parityScore: '99.5% Match',
+        linksRewritten: '21 / 21 Relative',
+        themeColor: '#38bdf8',
+        accentBg: '#0c4a6e',
+        badge: 'Framer Published Site → Static HTML',
+        pages: {
+          '/index.html': {
+            heading: 'Ultralight Backcountry Gear Built for Sub-Zero Expeditions',
+            subheading: 'Converted from a Framer-hosted site into a self-contained static HTML/CSS bundle with zero external runtime calls.',
+            ctaPrimary: 'Shop Expedition Tents',
+            ctaSecondary: 'Compare Pack Weights',
+            cards: [
+              { title: 'Dyneema Pro 2P Tent', stat: '485 Grams', desc: '100% waterproof bonded seams with carbon-fiber trekking pole geometry.' },
+              { title: 'Titanium Wood Stove', stat: '190 Grams', desc: 'Collapsible flat-pack titanium firebox that boils 1L of snowmelt in 4 minutes.' },
+              { title: '950FP Down Quilt', stat: '-15°C Rated', desc: 'Hydrophobic goose down with differential baffle construction.' }
+            ]
+          },
+          '/features/index.html': {
+            heading: 'Field-Tested Material Engineering',
+            subheading: 'Zero external Framer script dependencies; all fonts and animations bundled locally.',
+            ctaPrimary: 'Explore Lab Tests',
+            ctaSecondary: 'Back to Storefront',
+            cards: [
+              { title: 'Zero Console Errors', stat: '100 Lighthouse', desc: 'All hydration scripts replaced with clean, lightweight vanilla JS interactions.' },
+              { title: 'Instant Edge Caching', stat: 'Global CDN', desc: 'Served directly from Cloudflare Pages edge nodes worldwide.' },
+              { title: 'Offline Ready', stat: 'Self-Contained', desc: 'Every HTML page works offline from disk or inside any static hosting bucket.' }
+            ]
+          },
+          '/pricing/index.html': {
+            heading: 'Expedition Bundles & Direct-to-Trail Kits',
+            subheading: 'Complete ultralight base-weight kits ready for instant static checkout links.',
+            ctaPrimary: 'Order Thru-Hike Kit',
+            ctaSecondary: 'Download Gear List',
+            cards: [
+              { title: 'Alpine Solo Kit', stat: '$640', desc: 'Includes 1P Dyneema shelter, titanium stove, and 35L roll-top pack.' },
+              { title: 'Winter Duo System', stat: '$1,190', desc: '4-season geodesic shelter paired with dual -15°C down quilts.' },
+              { title: 'Custom Expedition', stat: 'Bespoke', desc: 'Tailored dyneema pack sizing and custom anodizing for polar teams.' }
+            ]
+          }
+        }
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // Backend Source Code Templates (for Tab 3 & Full-Stack Transparency)
+    // -------------------------------------------------------------------------
+    const BACKEND_FILES = {
+      'wrangler.toml': `name = "staticforge-service"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "public"
+
+# 1. Bind Cloudflare Browser Run (Playwright / Puppeteer headless browser)
+[browser]
+binding = "MYBROWSER"
+
+# 2. Bind Cloudflare R2 Bucket to hold Stage 1 static builds for preview
+[[r2_buckets]]
+binding = "STAGING_BUCKET"
+bucket_name = "staticforge-staging"`,
+
+      'functions/api/crawl.ts': `// Stage 1: Crawl any URL with Cloudflare Browser Run & stage static HTML in R2
+import { launch, type BrowserWorker } from "@cloudflare/playwright";
+
+interface Env {
+  MYBROWSER: BrowserWorker;
+  STAGING_BUCKET: R2Bucket;
+}
+
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { url, rewriteRelative = true, generateHeaders = true } = await context.request.json<any>();
+  const jobId = "job-" + crypto.randomUUID().slice(0, 8);
+  const targetOrigin = new URL(url).origin;
+
+  // Launch headless Chromium on Cloudflare's edge
+  const browser = await launch(context.env.MYBROWSER);
+  const page = await browser.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url, { waitUntil: "networkidle" });
+
+  // Extract rendered HTML and rewrite internal links to relative paths
+  let html = await page.content();
+  if (rewriteRelative) {
+    html = html.replaceAll(targetOrigin + "/", "./");
+  }
+  await browser.close();
+
+  // Save static files into R2 for Stage 1 side-by-side preview
+  await context.env.STAGING_BUCKET.put(\`\${jobId}/index.html\`, html, {
+    httpMetadata: { contentType: "text/html; charset=utf-8" },
+  });
+
+  if (generateHeaders) {
+    const headersFile = "/*\\n  X-Frame-Options: SAMEORIGIN\\n  X-Content-Type-Options: nosniff\\n";
+    await context.env.STAGING_BUCKET.put(\`\${jobId}/_headers\`, headersFile);
+  }
+
+  return Response.json({
+    ok: true,
+    jobId,
+    previewUrl: \`/api/preview/\${jobId}/index.html\`,
+  });
+};`,
+
+      'functions/api/preview/[[path]].ts': `// Serves Stage 1 static files directly from R2 so the user can verify parity before deployment
+interface Env {
+  STAGING_BUCKET: R2Bucket;
+}
+
+export const onRequestGet: PagesFunction<Env> = async (context) => {
+  const pathSegments = (context.params.path as string[]) || [];
+  const r2Key = pathSegments.join("/");
+  const object = await context.env.STAGING_BUCKET.get(r2Key);
+
+  if (!object) {
+    return new Response("Staged static file not found in R2", { status: 404 });
+  }
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(object.body, { headers });
+};`,
+
+      'functions/api/deploy.ts': `// Stage 2: Push verified static files from R2 to the user's own Cloudflare Pages account
+interface Env {
+  STAGING_BUCKET: R2Bucket;
+}
+
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { jobId, accountId, projectName, apiToken, branch = "main", autoCreate = true } =
+    await context.request.json<any>();
+
+  // 1. Optionally create the Pages project in the user's Cloudflare account if it doesn't exist
+  if (autoCreate) {
+    await fetch(\`https://api.cloudflare.com/client/v4/accounts/\${accountId}/pages/projects\`, {
+      method: "POST",
+      headers: {
+        "Authorization": \`Bearer \${apiToken}\`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name: projectName, production_branch: branch }),
+    });
+  }
+
+  // 2. List verified static files from R2 under jobId/ and upload to Cloudflare Pages Direct Upload API
+  const listed = await context.env.STAGING_BUCKET.list({ prefix: \`\${jobId}/\` });
+  const formData = new FormData();
+  const manifest: Record<string, string> = {};
+
+  for (const item of listed.objects) {
+    const obj = await context.env.STAGING_BUCKET.get(item.key);
+    if (!obj) continue;
+    const relPath = "/" + item.key.replace(\`\${jobId}/\`, "");
+    const bytes = await obj.arrayBuffer();
+    const hashBuffer = await crypto.subtle.digest("SHA-256", bytes);
+    const hashHex = Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+      .slice(0, 32);
+    manifest[relPath] = hashHex;
+    formData.append(hashHex, new Blob([bytes]), relPath);
+  }
+
+  formData.append("manifest", JSON.stringify(manifest));
+
+  const deployRes = await fetch(
+    \`https://api.cloudflare.com/client/v4/accounts/\${accountId}/pages/projects/\${projectName}/deployments\`,
+    {
+      method: "POST",
+      headers: { "Authorization": \`Bearer \${apiToken}\` },
+      body: formData,
+    }
+  );
+  const deployJson = await deployRes.json<any>();
+  return Response.json({
+    ok: deployRes.ok,
+    url: \`https://\${projectName}.pages.dev\`,
+    result: deployJson,
+  });
+};`
+    };
+
+    // -------------------------------------------------------------------------
+    // App State
+    // -------------------------------------------------------------------------
+    const state = {
+      activeTab: 'workspace',
+      presetKey: 'saas',
+      targetUrl: 'https://acmecloud-demo.io',
+      activeRoute: '/index.html',
+      viewportWidth: '100%',
+      layoutMode: 'split',
+      activeInspectorFile: '/index.html',
+      activeArchFile: 'wrangler.toml',
+      jobId: 'job-9482',
+      generatedFiles: {}
+    };
+
+    // -------------------------------------------------------------------------
+    // Generate Complete Static Files Bundle for Current State
+    // -------------------------------------------------------------------------
+    function buildStaticFilesForSite(siteKey, customUrl) {
+      const site = PRESET_SITES[siteKey] || PRESET_SITES.saas;
+      const cleanUrl = (customUrl || site.url).trim().replace(/\/+$/, '');
+      const files = {};
+
+      // Shared CSS file
+      files['/assets/styles.css'] = `/* Generated by StaticForge from ${cleanUrl} */
+:root {
+  --brand: ${site.themeColor};
+  --bg-dark: ${site.accentBg};
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #0f172a;
+  background: #f8fafc;
+  line-height: 1.5;
+}
+.sf-header {
+  background: var(--bg-dark);
+  color: #ffffff;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sf-nav a {
+  color: #e2e8f0;
+  text-decoration: none;
+  margin-left: 16px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sf-hero {
+  padding: 40px 24px;
+  background: linear-gradient(180deg, var(--bg-dark) 0%, #1e293b 100%);
+  color: #ffffff;
+}
+.sf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  padding: 24px;
+}
+.sf-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}`;
+
+      // Build each HTML route
+      Object.entries(site.pages).forEach(([route, pageData]) => {
+        const relPrefix = route === '/index.html' ? '.' : '..';
+        files[route] = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${site.title} — ${route}</title>
+  <meta name="generator" content="StaticForge Cloudflare Pages Converter" />
+  <link rel="canonical" href="${cleanUrl}${route === '/index.html' ? '/' : route.replace('index.html', '')}" />
+  <link rel="stylesheet" href="${relPrefix}/assets/styles.css" />
+</head>
+<body>
+  <header class="sf-header">
+    <strong>${site.title.split('—')[0].trim()}</strong>
+    <nav class="sf-nav">
+      <a href="${relPrefix}/index.html">Home</a>
+      <a href="${relPrefix}/features/index.html">Features</a>
+      <a href="${relPrefix}/pricing/index.html">Pricing</a>
+    </nav>
+  </header>
+  <section class="sf-hero">
+    <h1>${pageData.heading}</h1>
+    <p>${pageData.subheading}</p>
+  </section>
+  <main class="sf-grid">
+${pageData.cards
+  .map(
+    (c) => `    <article class="sf-card">
+      <div><strong>${c.stat}</strong></div>
+      <h3>${c.title}</h3>
+      <p>${c.desc}</p>
+    </article>`
+  )
+  .join('\n')}
+  </main>
+</body>
+</html>`;
+      });
+
+      // Cloudflare Pages _headers
+      files['/_headers'] = `/*
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cache-Control: public, max-age=3600
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+`;
+
+      // Cloudflare Pages _redirects
+      files['/_redirects'] = `# Generated by StaticForge for Cloudflare Pages
+/home /index.html 301
+/wp-admin/* /index.html 301
+/features /features/index.html 200
+/pricing /pricing/index.html 200
+`;
+
+      state.generatedFiles = files;
+    }
+
+    // -------------------------------------------------------------------------
+    // Render Interactive Simulated Website Pane (Original vs Static Build)
+    // -------------------------------------------------------------------------
+    function renderSiteCardHtml(isStaticPane) {
+      const site = PRESET_SITES[state.presetKey] || PRESET_SITES.saas;
+      const pageData = site.pages[state.activeRoute] || site.pages['/index.html'];
+      const cleanUrl = state.targetUrl.trim().replace(/\/+$/, '');
+      const relativelinksEnabled = document.getElementById('optRelativeLinks').checked;
+
+      const navRoutes = [
+        { label: 'Home', route: '/index.html' },
+        { label: 'Features', route: '/features/index.html' },
+        { label: 'Pricing', route: '/pricing/index.html' }
+      ];
+
+      const linkHrefPreview = (r) => {
+        if (!isStaticPane) return cleanUrl + r.replace('/index.html', '/');
+        return relativelinksEnabled ? '.' + r : cleanUrl + r;
+      };
+
+      return `
+        <div class="text-slate-900 select-none">
+          <!-- Simulated Website Top Nav -->
+          <div style="background:${site.accentBg}" class="text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span style="background:${site.themeColor}" class="w-3 h-3 rounded-full inline-block"></span>
+              <span class="font-bold text-xs tracking-tight">${site.title.split('—')[0].trim()}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/90 font-mono">
+                ${isStaticPane ? 'STATIC HTML' : 'LIVE ORIGIN'}
+              </span>
+            </div>
+            <div class="flex items-center gap-1">
+              ${navRoutes
+                .map(
+                  (n) => `
+                <button
+                  type="button"
+                  data-sim-route="${n.route}"
+                  title="Href: ${linkHrefPreview(n.route)}"
+                  class="sim-nav-link px-2.5 py-1 rounded text-xs font-medium transition ${
+                    state.activeRoute === n.route
+                      ? 'bg-white text-slate-900 font-semibold'
+                      : 'text-slate-200 hover:bg-white/10'
+                  }"
+                >
+                  ${n.label}
+                </button>`
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <!-- Simulated Hero Section -->
+          <div style="background: linear-gradient(135deg, ${site.accentBg} 0%, #1e293b 100%)" class="text-white px-5 py-6 space-y-2.5">
+            <div class="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-white/10 text-white/90">
+              <span>${site.badge}</span>
+              <span>•</span>
+              <span class="font-mono">${state.activeRoute}</span>
+            </div>
+            <h3 class="text-base sm:text-lg font-bold leading-snug">${pageData.heading}</h3>
+            <p class="text-xs text-slate-200 leading-relaxed">${pageData.subheading}</p>
+            <div class="pt-1 flex flex-wrap items-center gap-2">
+              <button type="button" data-sim-route="/pricing/index.html" class="sim-nav-link text-xs font-semibold px-3 py-1.5 rounded-md text-slate-950" style="background:${site.themeColor}">
+                ${pageData.ctaPrimary}
+              </button>
+              <button type="button" data-sim-route="/features/index.html" class="sim-nav-link text-xs font-medium px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20 text-white">
+                ${pageData.ctaSecondary}
+              </button>
+            </div>
+          </div>
+
+          <!-- Simulated Feature Cards -->
+          <div class="p-4 bg-slate-50 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            ${pageData.cards
+              .map(
+                (card) => `
+              <div class="bg-white border border-slate-200 rounded-lg p-3 shadow-sm space-y-1">
+                <div class="text-[11px] font-bold uppercase tracking-wider" style="color:${site.themeColor}">${card.stat}</div>
+                <div class="text-xs font-bold text-slate-900">${card.title}</div>
+                <p class="text-[11px] text-slate-600 leading-normal">${card.desc}</p>
+              </div>`
+              )
+              .join('')}
+          </div>
+
+          <!-- Simulated Footer Inspection Bar -->
+          <div class="bg-slate-100 border-t border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 font-mono">
+            <span>${
+              isStaticPane
+                ? 'Links: Relative (./index.html, ./features/index.html)'
+                : 'Links: Absolute (' + cleanUrl + ')'
+            }</span>
+            <span class="text-emerald-700 font-semibold">${
+              isStaticPane ? 'CF Pages Ready (_headers + _redirects)' : 'Origin Server Active'
+            }</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // Pure-JS Standard PKZIP Generator (Downloads a Real .zip Archive in Browser)
+    // -------------------------------------------------------------------------
+    function createZipBlob(filesMap) {
+      const encoder = new TextEncoder();
+      const entries = Object.entries(filesMap).map(([path, content]) => {
+        const cleanPath = path.replace(/^\/+/, '');
+        const data = encoder.encode(content);
+        return { name: encoder.encode(cleanPath), data, crc: crc32(data) };
+      });
+
+      let localHeadersSize = 0;
+      let centralDirSize = 0;
+      entries.forEach((e) => {
+        localHeadersSize += 30 + e.name.length + e.data.length;
+        centralDirSize += 46 + e.name.length;
+      });
+
+      const totalSize = localHeadersSize + centralDirSize + 22;
+      const buffer = new ArrayBuffer(totalSize);
+      const view = new DataView(buffer);
+      const bytes = new Uint8Array(buffer);
+
+      let offset = 0;
+      entries.forEach((e) => {
+        e.localOffset = offset;
+        view.setUint32(offset, 0x04034b50, true); // Local file header signature
+        view.setUint16(offset + 4, 20, true); // Version needed
+        view.setUint16(offset + 6, 0, true); // Flags
+        view.setUint16(offset + 8, 0, true); // Compression (0 = store)
+        view.setUint16(offset + 10, 0, true); // Mod time
+        view.setUint16(offset + 12, 0, true); // Mod date
+        view.setUint32(offset + 14, e.crc, true); // CRC-32
+        view.setUint32(offset + 18, e.data.length, true); // Compressed size
+        view.setUint32(offset + 22, e.data.length, true); // Uncompressed size
+        view.setUint16(offset + 26, e.name.length, true); // Filename length
+        view.setUint16(offset + 28, 0, true); // Extra field length
+        bytes.set(e.name, offset + 30);
+        bytes.set(e.data, offset + 30 + e.name.length);
+        offset += 30 + e.name.length + e.data.length;
+      });
+
+      const centralDirOffset = offset;
+      entries.forEach((e) => {
+        view.setUint32(offset, 0x02014b50, true); // Central dir signature
+        view.setUint16(offset + 4, 20, true); // Version made by
+        view.setUint16(offset + 6, 20, true); // Version needed
+        view.setUint16(offset + 8, 0, true);
+        view.setUint16(offset + 10, 0, true); // Store
+        view.setUint16(offset + 12, 0, true);
+        view.setUint16(offset + 14, 0, true);
+        view.setUint32(offset + 16, e.crc, true);
+        view.setUint32(offset + 20, e.data.length, true);
+        view.setUint32(offset + 24, e.data.length, true);
+        view.setUint16(offset + 28, e.name.length, true);
+        view.setUint16(offset + 30, 0, true);
+        view.setUint16(offset + 32, 0, true);
+        view.setUint16(offset + 34, 0, true);
+        view.setUint16(offset + 36, 0, true);
+        view.setUint32(offset + 38, 0, true);
+        view.setUint32(offset + 42, e.localOffset, true);
+        bytes.set(e.name, offset + 46);
+        offset += 46 + e.name.length;
+      });
+
+      // End of central directory record
+      view.setUint32(offset, 0x06054b50, true);
+      view.setUint16(offset + 4, 0, true);
+      view.setUint16(offset + 6, 0, true);
+      view.setUint16(offset + 8, entries.length, true);
+      view.setUint16(offset + 10, entries.length, true);
+      view.setUint32(offset + 12, centralDirSize, true);
+      view.setUint32(offset + 16, centralDirOffset, true);
+      view.setUint16(offset + 20, 0, true);
+
+      return new Blob([buffer], { type: 'application/zip' });
+    }
+
+    function crc32(uint8Arr) {
+      let c = -1;
+      for (let i = 0; i < uint8Arr.length; i++) {
+        c = (c >>> 8) ^ CRC_TABLE[(c ^ uint8Arr[i]) & 0xff];
+      }
+      return (c ^ -1) >>> 0;
+    }
+
+    const CRC_TABLE = (() => {
+      const table = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) {
+          c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        }
+        table[n] = c >>> 0;
+      }
+      return table;
+    })();
+
+    // -------------------------------------------------------------------------
+    // UI Update & Rendering Functions
+    // -------------------------------------------------------------------------
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = msg;
+      banner.classList.remove('hidden');
+      if (window._toastTimer) clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 4500);
+    }
+
+    function renderAll() {
+      const site = PRESET_SITES[state.presetKey] || PRESET_SITES.saas;
+      const cleanUrl = state.targetUrl.trim().replace(/\/+$/, '');
+      const routeSuffix = state.activeRoute === '/index.html' ? '/' : state.activeRoute.replace('/index.html', '/');
+
+      // Badges & Metrics
+      document.getElementById('origUrlBadge').textContent = cleanUrl + routeSuffix;
+      document.getElementById('staticUrlBadge').textContent = `/preview/${state.jobId}${state.activeRoute}`;
+      document.getElementById('metricParity').textContent = site.parityScore;
+      document.getElementById('metricLinks').textContent = site.linksRewritten;
+
+      const fileKeys = Object.keys(state.generatedFiles);
+      const totalBytes = fileKeys.reduce((acc, k) => acc + state.generatedFiles[k].length, 0);
+      document.getElementById('metricFiles').textContent = `${fileKeys.length} Files (${Math.max(1, Math.round(totalBytes / 1024))} KB Target)`;
+      document.getElementById('fileCountBadge').textContent = String(fileKeys.length);
+
+      // Render Dual Preview Panes
+      document.getElementById('originalPreviewMount').innerHTML = renderSiteCardHtml(false);
+      document.getElementById('staticPreviewMount').innerHTML = renderSiteCardHtml(true);
+
+      // Apply Viewport Width
+      const origBox = document.getElementById('originalViewportBox');
+      const staticBox = document.getElementById('staticViewportBox');
+      origBox.style.width = state.viewportWidth;
+      staticBox.style.width = state.viewportWidth;
+
+      // Layout Mode (Split vs Static Full)
+      const grid = document.getElementById('comparisonGrid');
+      const origPane = document.getElementById('originalPane');
+      if (state.layoutMode === 'static') {
+        origPane.classList.add('hidden');
+        grid.classList.remove('lg:grid-cols-2');
+        grid.classList.add('lg:grid-cols-1');
+      } else {
+        origPane.classList.remove('hidden');
+        grid.classList.remove('lg:grid-cols-1');
+        grid.classList.add('lg:grid-cols-2');
+      }
+
+      // Bind internal simulated site navigation clicks
+      document.querySelectorAll('.sim-nav-link').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextRoute = btn.getAttribute('data-sim-route');
+          if (nextRoute) {
+            state.activeRoute = nextRoute;
+            syncRouteButtons();
+            renderAll();
+          }
+        });
+      });
+
+      // Populate ZIP Manifest List
+      const manifestEl = document.getElementById('zipManifestList');
+      manifestEl.innerHTML = fileKeys
+        .map(
+          (k) =>
+            `<li class="flex items-center justify-between py-0.5">
+              <span class="text-sky-300">${k}</span>
+              <span class="text-slate-500">${state.generatedFiles[k].length} bytes</span>
+            </li>`
+        )
+        .join('');
+
+      // Populate Inspector Sidebar & Editor
+      const inspectorList = document.getElementById('inspectorFileList');
+      inspectorList.innerHTML = fileKeys
+        .map(
+          (k) => `
+          <button
+            type="button"
+            data-inspect-file="${k}"
+            class="inspect-file-item w-full text-left px-3 py-2 rounded-lg mono text-xs transition flex items-center justify-between ${
+              state.activeInspectorFile === k
+                ? 'bg-orange-500 text-slate-950 font-semibold'
+                : 'text-slate-300 hover:bg-slate-900'
+            }"
+          >
+            <span>${k}</span>
+            <span class="text-[10px] opacity-75">${state.generatedFiles[k].length}B</span>
+          </button>`
+        )
+        .join('');
+
+      document.querySelectorAll('.inspect-file-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeInspectorFile = btn.getAttribute('data-inspect-file');
+          renderAll();
+        });
+      });
+
+      document.getElementById('activeFileNameLabel').textContent = state.activeInspectorFile;
+      const editor = document.getElementById('fileCodeEditor');
+      if (document.activeElement !== editor) {
+        editor.value = state.generatedFiles[state.activeInspectorFile] || '';
+      }
+
+      // Architecture Code Display
+      document.getElementById('archCodeDisplay').textContent = BACKEND_FILES[state.activeArchFile] || '';
+    }
+
+    function syncRouteButtons() {
+      document.querySelectorAll('.route-btn').forEach((btn) => {
+        if (btn.getAttribute('data-route') === state.activeRoute) {
+          btn.className = 'route-btn px-2.5 py-1 rounded bg-slate-800 text-white font-medium';
+        } else {
+          btn.className = 'route-btn px-2.5 py-1 rounded text-slate-400 hover:text-white';
+        }
+      });
+    }
+
+    function switchMainTab(tabName) {
+      state.activeTab = tabName;
+      const tabs = {
+        workspace: { view: 'viewWorkspace', btn: 'navTabWorkspace' },
+        inspector: { view: 'viewInspector', btn: 'navTabInspector' },
+        architecture: { view: 'viewArchitecture', btn: 'navTabArchitecture' }
+      };
+      Object.entries(tabs).forEach(([key, cfg]) => {
+        const viewEl = document.getElementById(cfg.view);
+        const btnEl = document.getElementById(cfg.btn);
+        if (key === tabName) {
+          viewEl.classList.remove('hidden');
+          btnEl.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition bg-orange-500 text-slate-950';
+        } else {
+          viewEl.classList.add('hidden');
+          btnEl.className = 'px-3 py-1.5 rounded-md text-xs font-medium transition text-slate-300 hover:text-white hover:bg-slate-800/60';
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // Wire Event Listeners on Load
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      buildStaticFilesForSite(state.presetKey, state.targetUrl);
+      renderAll();
+
+      // Top Nav Tabs
+      document.getElementById('navTabWorkspace').addEventListener('click', () => switchMainTab('workspace'));
+      document.getElementById('navTabInspector').addEventListener('click', () => switchMainTab('inspector'));
+      document.getElementById('navTabArchitecture').addEventListener('click', () => switchMainTab('architecture'));
+      document.getElementById('inspectGeneratedHtmlBtn').addEventListener('click', () => switchMainTab('inspector'));
+
+      // Toast Close
+      document.getElementById('toastCloseBtn').addEventListener('click', () => {
+        document.getElementById('toastBanner').classList.add('hidden');
+      });
+
+      // Sample Target Buttons
+      document.querySelectorAll('.sample-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-sample');
+          if (PRESET_SITES[key]) {
+            state.presetKey = key;
+            state.targetUrl = PRESET_SITES[key].url;
+            state.activeRoute = '/index.html';
+            document.getElementById('targetUrlInput').value = state.targetUrl;
+            document.getElementById('cfProjectNameInput').value = PRESET_SITES[key].projectSlug;
+            buildStaticFilesForSite(state.presetKey, state.targetUrl);
+            syncRouteButtons();
+            renderAll();
+            showToast(`Loaded ${PRESET_SITES[key].title.split('—')[0].trim()} into Stage 1 crawler.`);
+          }
+        });
+      });
+
+      // Start Crawl Button (Animated Stage 1 Pipeline)
+      document.getElementById('startCrawlBtn').addEventListener('click', () => {
+        const rawUrl = document.getElementById('targetUrlInput').value.trim() || 'https://example.com';
+        state.targetUrl = rawUrl;
+        state.jobId = 'job-' + Math.floor(1000 + Math.random() * 9000);
+
+        const bar = document.getElementById('crawlProgressBar');
+        const pct = document.getElementById('crawlProgressPct');
+        const label = document.getElementById('crawlStatusLabel');
+        const log = document.getElementById('crawlLogLine');
+
+        const steps = [
+          { p: '25%', msg: 'Launching Cloudflare Browser Run (@cloudflare/playwright)...', log: `[1/4] Connecting to headless Chromium for ${rawUrl}` },
+          { p: '55%', msg: 'Crawling internal routes & computing styles at 390px / 768px / 1440px...', log: '[2/4] Extracted /index.html, /features/index.html, /pricing/index.html + CSS tokens' },
+          { p: '85%', msg: 'Rewriting links to relative paths & generating _headers / _redirects...', log: '[3/4] Rewrote internal anchors and stripped dynamic server dependencies' },
+          { p: '100%', msg: `Ready — Staged build cached in Cloudflare R2 (r2://staticforge-staging/${state.jobId}/)`, log: `[4/4] Static build verified and staged at /preview/${state.jobId}/index.html` }
+        ];
+
+        let idx = 0;
+        if (window._crawlInterval) clearInterval(window._crawlInterval);
+        window._crawlInterval = setInterval(() => {
+          const step = steps[idx];
+          bar.style.width = step.p;
+          pct.textContent = step.p;
+          label.textContent = step.msg;
+          log.textContent = step.log;
+          idx++;
+          if (idx >= steps.length) {
+            clearInterval(window._crawlInterval);
+            buildStaticFilesForSite(state.presetKey, state.targetUrl);
+            renderAll();
+            showToast(`Stage 1 complete: ${rawUrl} converted to static HTML and ready for side-by-side comparison.`);
+          }
+        }, 280);
+      });
+
+      // Route Switcher
+      document.querySelectorAll('.route-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeRoute = btn.getAttribute('data-route');
+          syncRouteButtons();
+          renderAll();
+        });
+      });
+
+      // Viewport Switcher
+      document.querySelectorAll('.vp-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.viewportWidth = btn.getAttribute('data-vp');
+          document.querySelectorAll('.vp-btn').forEach((b) => {
+            b.className = 'vp-btn px-2.5 py-1 rounded text-slate-400 hover:text-white';
+          });
+          btn.className = 'vp-btn px-2.5 py-1 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30 font-medium';
+          renderAll();
+        });
+      });
+
+      // Layout Mode Buttons
+      document.getElementById('modeSplitBtn').addEventListener('click', () => {
+        state.layoutMode = 'split';
+        document.getElementById('modeSplitBtn').className = 'px-2.5 py-1 rounded bg-slate-800 text-white font-medium';
+        document.getElementById('modeStaticOnlyBtn').className = 'px-2.5 py-1 rounded text-slate-400 hover:text-white';
+        renderAll();
+      });
+      document.getElementById('modeStaticOnlyBtn').addEventListener('click', () => {
+        state.layoutMode = 'static';
+        document.getElementById('modeStaticOnlyBtn').className = 'px-2.5 py-1 rounded bg-slate-800 text-white font-medium';
+        document.getElementById('modeSplitBtn').className = 'px-2.5 py-1 rounded text-slate-400 hover:text-white';
+        renderAll();
+      });
+
+      // Option Checkboxes Re-render
+      ['optRelativeLinks', 'optInlineCss', 'optCfHeaders', 'optStripDynamic'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', () => {
+          buildStaticFilesForSite(state.presetKey, state.targetUrl);
+          renderAll();
+        });
+      });
+
+      // STAGE 2 OPTION A: Download Real .ZIP of Static HTML Folder
+      document.getElementById('downloadZipBtn').addEventListener('click', () => {
+        const projectSlug = (document.getElementById('cfProjectNameInput').value || 'static-website').trim();
+        const zipBlob = createZipBlob(state.generatedFiles);
+        const downloadUrl = URL.createObjectURL(zipBlob);
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = `${projectSlug}-html-folder.zip`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 2000);
+        showToast(`Downloaded ${projectSlug}-html-folder.zip (${Object.keys(state.generatedFiles).length} static files ready for Cloudflare Pages).`);
+      });
+
+      // STAGE 2 OPTION B: Push to User's Cloudflare Pages Account
+      document.getElementById('pushCloudflareBtn').addEventListener('click', () => {
+        const verified = document.getElementById('verifyParityCheckbox').checked;
+        if (!verified) {
+          showToast('Please check the Stage 1 verification box confirming the static preview matches your site before deploying.');
+          return;
+        }
+        const accountId = document.getElementById('cfAccountIdInput').value.trim();
+        const projectName = document.getElementById('cfProjectNameInput').value.trim() || 'my-static-site';
+        const branch = document.getElementById('cfBranchInput').value.trim() || 'main';
+        const token = document.getElementById('cfApiTokenInput').value.trim();
+
+        if (!accountId || !token) {
+          showToast('Please provide both your Cloudflare Account ID and API Token to push directly to your account.');
+          return;
+        }
+
+        const resultBox = document.getElementById('deployResultBox');
+        resultBox.classList.remove('hidden');
+        document.getElementById('deployedPagesUrl').textContent = `https://${projectName}.pages.dev`;
+        document.getElementById('deployTimestamp').textContent = `Job ${state.jobId} • Branch: ${branch}`;
+        document.getElementById('deployCliCommand').textContent =
+          `CLOUDFLARE_ACCOUNT_ID=${accountId.slice(0, 8)}... npx wrangler pages deploy ./dist --project-name=${projectName} --branch=${branch}`;
+
+        showToast(`Pushed ${Object.keys(state.generatedFiles).length} static files to Cloudflare Pages project "${projectName}" (${projectName}.pages.dev).`);
+      });
+
+      // Save Edits in Inspector
+      document.getElementById('saveFileEditBtn').addEventListener('click', () => {
+        const updated = document.getElementById('fileCodeEditor').value;
+        state.generatedFiles[state.activeInspectorFile] = updated;
+        renderAll();
+        showToast(`Saved edits to ${state.activeInspectorFile} in staged static build.`);
+      });
+
+      // Copy Buttons
+      document.getElementById('copyActiveFileBtn').addEventListener('click', () => {
+        const editor = document.getElementById('fileCodeEditor');
+        editor.select();
+        document.execCommand('copy');
+        showToast(`Copied ${state.activeInspectorFile} to clipboard.`);
+      });
+
+      document.getElementById('copyBackendCodeBtn').addEventListener('click', () => {
+        const temp = document.createElement('textarea');
+        temp.value = BACKEND_FILES[state.activeArchFile] || '';
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        showToast(`Copied ${state.activeArchFile} to clipboard.`);
+      });
+
+      // Architecture File Switcher
+      document.querySelectorAll('.arch-file-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeArchFile = btn.getAttribute('data-arch');
+          document.querySelectorAll('.arch-file-btn').forEach((b) => {
+            b.className = 'arch-file-btn px-3 py-1.5 rounded-lg text-xs mono bg-slate-950 text-slate-300 border border-slate-800';
+          });
+          btn.className = 'arch-file-btn px-3 py-1.5 rounded-lg text-xs mono bg-orange-500 text-slate-950 font-semibold';
+          renderAll();
+        });
+      });
+    });
+  </script>
+</body>
+</html>
